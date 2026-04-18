@@ -1,0 +1,171 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <title>EXXIS - Catálogo Ciudades</title>
+    <script src="preferencias.js"></script>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+    <style>
+        body { 
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; 
+            margin: 0; padding: 20px;
+            background-image: url('../Recursos/Imagenes/exxis.png');
+            background-size: cover; background-position: center; background-repeat: no-repeat; background-attachment: fixed;
+            background-color: #f4f7f6; 
+            display: flex; align-items: center; justify-content: center; min-height: 100vh;
+        }
+        .container-custom { 
+            max-width: 600px; width: 100%;
+            background: rgba(255, 255, 255, 0.95); 
+            padding: 30px; border-radius: 8px; 
+            box-shadow: 0 10px 25px rgba(0,0,0,0.2); 
+            animation: fadeIn 1s;
+        }
+        @keyframes fadeIn { from { opacity: 0; } to { opacity: 1; } }
+        header { text-align: center; margin-bottom: 20px; color: #003366; }
+        .nav-buttons .btn { margin: 5px; font-weight: bold; }
+        label { display: block; margin: 10px 0 5px; font-weight: bold; }
+        .btn-save { background: #003366; color: white; border: none; }
+        .btn-save:hover { background: #00509d; color: white; }
+        .table-container { max-height: 300px; overflow-y: auto; margin-top: 20px; background: white; border-radius: 4px; }
+        .btn-xs { padding: 1px 5px; font-size: 0.75rem; }
+    </style>
+</head>
+<body>
+    <div class="container-custom">
+        <header>
+            <h2>EXXIS PARAGUAY</h2>
+            <div class="nav-buttons mb-4">
+                <a href="index.html" class="btn btn-outline-primary btn-sm">Inicio</a>
+                <a href="evento.html" class="btn btn-outline-primary btn-sm">Eventos</a>
+                <a href="asistencia.html" class="btn btn-primary btn-sm">Asistencia</a>
+            </div>
+            <p class="fw-bold">Gestión de Ciudades</p>
+        </header>
+
+        <input type="hidden" id="idCiudadEdit" value="">
+
+        <form id="formCiudad">
+            <label>Descripción de la Ciudad:</label>
+            <div class="input-group">
+                <input type="text" id="descCiu" class="form-control" placeholder="Ej. Luque, Asunción..." required>
+                <button type="submit" id="btnAceptar" class="btn btn-save">Aceptar</button>
+                <button type="button" id="btnCancelar" class="btn btn-secondary" style="display:none;" onclick="resetForm()">Cancelar</button>
+            </div>
+        </form>
+
+        <div class="table-container shadow-sm">
+            <table class="table table-hover table-sm mt-0">
+                <thead class="table-dark">
+                    <tr>
+                        <th>ID</th>
+                        <th>Ciudad</th>
+                        <th class="text-center">Acciones</th>
+                    </tr>
+                </thead>
+                <tbody id="listaCiu"></tbody>
+            </table>
+        </div>
+    </div>
+
+    <script>
+        const API_URL = 'http://localhost:8082/api/ciudades';
+
+        // --- 1. CARGAR DATOS (READ) ---
+        const cargarTabla = async () => {
+            const tablaBody = document.getElementById('listaCiu');
+            try {
+                const response = await fetch(API_URL);
+                if (!response.ok) throw new Error("Error de servidor");
+                const ciudades = await response.json();
+                
+                tablaBody.innerHTML = ciudades.map(c => `
+                    <tr>
+                        <td>${c.idCiudad}</td>
+                        <td>${c.descripcion}</td>
+                        <td class="text-center">
+                            <button class="btn btn-warning btn-xs" onclick="prepararEdicion(${c.idCiudad}, '${c.descripcion}')">Edit</button>
+                            <button class="btn btn-danger btn-xs" onclick="eliminarCiudad(${c.idCiudad})">Borrar</button>
+                        </td>
+                    </tr>
+                `).join('');
+            } catch (error) {
+                tablaBody.innerHTML = `<tr><td colspan="3" class="text-center text-danger">Error de conexión</td></tr>`;
+            }
+        };
+
+        // --- 2. GUARDAR / ACTUALIZAR (CREATE / UPDATE) ---
+        document.getElementById('formCiudad').addEventListener('submit', async function(e) {
+            e.preventDefault();
+            
+            const id = document.getElementById('idCiudadEdit').value;
+            const descripcion = document.getElementById('descCiu').value;
+            
+            const ciudadData = { descripcion: descripcion };
+            
+            let url = API_URL;
+            let metodo = 'POST';
+
+            // Si hay un ID, es una edición (PUT)
+            if (id) {
+                url = `${API_URL}/${id}`;
+                metodo = 'PUT';
+                ciudadData.idCiudad = parseInt(id);
+            }
+
+            try {
+                const response = await fetch(url, {
+                    method: metodo,
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(ciudadData)
+                });
+
+                if (response.ok) {
+                    alert(id ? "Ciudad actualizada" : "Ciudad creada");
+                    resetForm();
+                    cargarTabla();
+                } else {
+                    const errorMsg = await response.text();
+                    alert("Error: " + errorMsg);
+                }
+            } catch (error) {
+                alert("Error de red");
+            }
+        });
+
+        // --- 3. BORRAR (DELETE) ---
+        const eliminarCiudad = async (id) => {
+            if (!confirm("¿Desea eliminar esta ciudad?")) return;
+            try {
+                const response = await fetch(`${API_URL}/${id}`, { method: 'DELETE' });
+                if (response.ok) {
+                    cargarTabla();
+                } else {
+                    alert("No se pudo eliminar (verifique si hay registros asociados)");
+                }
+            } catch (error) {
+                alert("Error de conexión");
+            }
+        };
+
+        // --- FUNCIONES DE APOYO ---
+        const prepararEdicion = (id, desc) => {
+            document.getElementById('idCiudadEdit').value = id;
+            document.getElementById('descCiu').value = desc;
+            document.getElementById('btnAceptar').innerText = "Actualizar";
+            document.getElementById('btnAceptar').classList.replace('btn-save', 'btn-success');
+            document.getElementById('btnCancelar').style.display = 'inline-block';
+        };
+
+        const resetForm = () => {
+            document.getElementById('formCiudad').reset();
+            document.getElementById('idCiudadEdit').value = "";
+            document.getElementById('btnAceptar').innerText = "Aceptar";
+            document.getElementById('btnAceptar').classList.replace('btn-success', 'btn-save');
+            document.getElementById('btnCancelar').style.display = 'none';
+        };
+
+        document.addEventListener('DOMContentLoaded', cargarTabla);
+    </script>
+</body>
+</html>

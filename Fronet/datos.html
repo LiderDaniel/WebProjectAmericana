@@ -1,0 +1,122 @@
+
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <title>Modificar Datos - EXXIS PARAGUAY</title>
+    <script src="preferencias.js"></script>
+    <style>
+        body { 
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; 
+            margin: 0; padding: 20px; display: flex; align-items: center; justify-content: center; min-height: 100vh;
+            background-image: url('../Recursos/Imagenes/exxis.png');
+            background-size: cover; background-position: center; background-attachment: fixed;
+        }
+        .container { 
+            max-width: 500px; width: 100%; background: rgba(255, 255, 255, 0.95); 
+            padding: 30px; border-radius: 8px; box-shadow: 0 10px 25px rgba(0,0,0,0.2); 
+        }
+        header { text-align: center; margin-bottom: 20px; color: #003366; }
+        label { display: block; margin: 10px 0 5px; font-weight: bold; }
+        input { width: 100%; padding: 10px; border: 1px solid #ddd; border-radius: 4px; box-sizing: border-box; margin-bottom: 10px; }
+        .btn-modificar { width: 100%; padding: 12px; background: #efae10; color: #003366; border: none; border-radius: 4px; cursor: pointer; font-weight: bold; font-size: 16px; margin-top: 10px; }
+        .btn-modificar:hover { background: #f39c12; }
+        .btn-volver { display: block; text-align: center; margin-top: 15px; color: #003366; text-decoration: none; font-size: 14px; }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <header>
+            <h2>Modificar Registro</h2>
+            <p>Sincronizado con SQL Server</p>
+        </header>
+        <form id="editForm">
+            <input type="hidden" id="idPersona">
+            <input type="hidden" id="idCiudad"> <label>Nombre:</label> <input type="text" id="nombre" required>
+            <label>Apellido:</label> <input type="text" id="apellido" required>
+            <label>Cédula:</label> <input type="text" id="cedula" required>
+            <label>Dirección:</label> <input type="text" id="direccion" required>
+            <label>Teléfono:</label> <input type="tel" id="telefono" required>
+            <label>Email:</label> <input type="email" id="mail" required>
+
+            <button type="submit" class="btn-modificar">Guardar Cambios en Servidor</button>
+            <a href="bienvenida.html" class="btn-volver">← Volver sin cambios</a>
+        </form>
+    </div>
+
+    <script>
+        const API_BASE = 'http://localhost:8082/api/personas';
+        const cedulaActual = localStorage.getItem('ultimaCedula');
+
+        // 1. CARGAR DATOS DESDE LA BASE DE DATOS
+        window.onload = async function() {
+            if (!cedulaActual) {
+                alert("No se encontró una sesión activa.");
+                window.location.href = 'asistencia.html';
+                return;
+            }
+
+            try {
+                const response = await fetch(`${API_BASE}/buscar/${cedulaActual}`);
+                if (response.ok) {
+                    const p = await response.json();
+                    
+                    // Llenamos el formulario con datos reales de la DB
+                    document.getElementById('idPersona').value = p.idPersona;
+                    document.getElementById('idCiudad').value = p.idCiudad;
+                    document.getElementById('nombre').value = p.nombre;
+                    document.getElementById('apellido').value = p.apellido;
+                    document.getElementById('cedula').value = p.cedula;
+                    document.getElementById('direccion').value = p.direccion;
+                    document.getElementById('telefono').value = p.telefono;
+                    document.getElementById('mail').value = p.mail || "";
+                } else {
+                    alert("Error: No se pudo recuperar el registro de la base de datos.");
+                }
+            } catch (error) {
+                console.error("Error de conexión:", error);
+            }
+        };
+
+        // 2. ENVIAR ACTUALIZACIÓN (PUT)
+        document.getElementById('editForm').addEventListener('submit', async function(e) {
+            e.preventDefault();
+            
+            const id = document.getElementById('idPersona').value;
+            const nuevaCedula = document.getElementById('cedula').value;
+
+            const personaActualizada = {
+                idPersona: parseInt(id),
+                nombre: document.getElementById('nombre').value,
+                apellido: document.getElementById('apellido').value,
+                cedula: nuevaCedula,
+                idCiudad: parseInt(document.getElementById('idCiudad').value),
+                direccion: document.getElementById('direccion').value,
+                telefono: document.getElementById('telefono').value,
+                mail: document.getElementById('mail').value,
+                sexo: "M" // O el valor que manejes por defecto
+            };
+
+            try {
+                const response = await fetch(`${API_BASE}/${id}`, {
+                    method: 'PUT',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(personaActualizada)
+                });
+
+                if (response.ok) {
+                    // Actualizamos la cédula en localStorage por si cambió
+                    localStorage.setItem('ultimaCedula', nuevaCedula);
+                    alert("¡Cambios guardados con éxito en SQL Server!");
+                    window.location.href = 'bienvenida.html';
+                } else {
+                    const errorMsg = await response.text();
+                    alert("Error al actualizar: " + errorMsg);
+                }
+            } catch (error) {
+                alert("Error crítico de conexión con el Backend.");
+            }
+        });
+    </script>
+</body>
+</html>

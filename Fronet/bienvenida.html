@@ -1,0 +1,85 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <title>Bienvenido - EXXIS PARAGUAY</title>
+    <script src="preferencias.js"></script>
+    <style>
+        body { 
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; 
+            margin: 0; padding: 20px; display: flex; align-items: center; justify-content: center; min-height: 100vh;
+            background-image: url('../Recursos/Imagenes/exxis.png');
+            background-size: cover; background-position: center; background-attachment: fixed;
+        }
+        .card { max-width: 500px; width: 100%; background: rgba(255, 255, 255, 0.95); padding: 30px; border-radius: 8px; box-shadow: 0 10px 25px rgba(0,0,0,0.2); text-align: center; }
+        header { color: #003366; margin-bottom: 20px; }
+        .info-box { text-align: left; background: #f9f9f9; padding: 15px; border-radius: 6px; border-left: 5px solid #003366; margin-top: 20px; min-height: 100px; }
+        .botones-area { display: flex; gap: 10px; justify-content: center; margin-top: 25px; }
+        .btn { padding: 10px 20px; color: white; text-decoration: none; border-radius: 4px; font-weight: bold; cursor: pointer; border: none; font-size: 14px; }
+        .btn-nuevo { background: #003366; }
+        .btn-modificar { background: #efae10; color: #003366; }
+    </style>
+</head>
+<body>
+    <div class="card">
+        <header>
+            <h1>¡Registro Exitoso!</h1>
+            <p>Datos recuperados de SQL Server:</p>
+        </header>
+        <div id="datosUsuario" class="info-box">Cargando datos del servidor...</div>
+        <div class="botones-area">
+            <button onclick="registrarNuevo()" class="btn btn-nuevo">Registrar otro</button>
+            <a href="datos.html" id="linkModificar" class="btn btn-modificar">Modificar datos</a>
+        </div>
+    </div>
+<script>
+    const cedulaABuscar = localStorage.getItem('ultimaCedula');
+
+    async function cargarDatosDesdeBD() {
+        const infoBox = document.getElementById('datosUsuario');
+
+        if (!cedulaABuscar) {
+            infoBox.innerHTML = "<p class='text-danger'>No hay referencia de registro reciente.</p>";
+            setTimeout(() => window.location.href = 'asistencia.html', 2000);
+            return;
+        }
+
+        try {
+            // PETICIÓN GET AL BACKEND
+            const response = await fetch(`http://localhost:8082/api/personas/buscar/${cedulaABuscar}`);
+            
+            if (response.ok) {
+                const usuario = await response.json();
+                
+                // Pintamos los datos que vienen directamente de SQL Server
+                infoBox.innerHTML = `
+                    <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 10px;">
+                        <p><strong>ID Sistema:</strong> ${usuario.idPersona}</p>
+                        <p><strong>Cédula:</strong> ${usuario.cedula}</p>
+                        <p><strong>Nombre:</strong> ${usuario.nombre}</p>
+                        <p><strong>Apellido:</strong> ${usuario.apellido}</p>
+                        <p><strong>Email:</strong> ${usuario.mail}</p>
+                        <p><strong>Teléfono:</strong> ${usuario.telefono}</p>
+                    </div>
+                    <p style="margin-top:10px; font-size: 0.8rem; color: #666;">
+                        📍 Dirección: ${usuario.direccion}
+                    </p>
+                `;
+            } else {
+                infoBox.innerHTML = "<p style='color:red;'>El registro aún no se ha sincronizado con la base de datos.</p>";
+            }
+        } catch (error) {
+            infoBox.innerHTML = "<p style='color:red;'>Error de comunicación con el servidor central.</p>";
+        }
+    }
+
+    function registrarNuevo() {
+        localStorage.removeItem('ultimaCedula');
+        window.location.href = 'index.html';
+    }
+
+    window.onload = cargarDatosDesdeBD;
+</script>
+   
+</body>
+</html>

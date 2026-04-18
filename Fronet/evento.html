@@ -1,0 +1,182 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <title>EXXIS - Catálogo Eventos</title>
+    <script src="preferencias.js"></script>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+    <style>
+        body { 
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; 
+            margin: 0; padding: 20px;
+            background-image: url('../Recursos/Imagenes/exxis.png');
+            background-size: cover; background-position: center; background-repeat: no-repeat; background-attachment: fixed;
+            background-color: #f4f7f6; 
+            display: flex; align-items: center; justify-content: center; min-height: 100vh;
+        }
+        .container-custom { 
+            max-width: 700px; width: 100%;
+            background: rgba(255, 255, 255, 0.95); 
+            padding: 30px; border-radius: 8px; 
+            box-shadow: 0 10px 25px rgba(0,0,0,0.2); 
+            animation: fadeIn 1s;
+        }
+        @keyframes fadeIn { from { opacity: 0; } to { opacity: 1; } }
+        header { text-align: center; margin-bottom: 20px; color: #003366; }
+        .nav-buttons .btn { margin: 5px; font-weight: bold; }
+        label { display: block; margin: 8px 0 2px; font-weight: bold; font-size: 0.9rem; }
+        .btn-save { background: #003366; color: white; border: none; }
+        .table-container { max-height: 300px; overflow-y: auto; margin-top: 20px; background: white; border-radius: 4px; }
+        .btn-xs { padding: 1px 5px; font-size: 0.75rem; }
+    </style>
+</head>
+<body>
+    <div class="container-custom">
+        <header>
+            <h2>EXXIS PARAGUAY</h2>
+            <div class="nav-buttons mb-4">
+                <a href="index.html" class="btn btn-outline-primary btn-sm">Inicio</a>
+                <a href="ciudad.html" class="btn btn-outline-primary btn-sm">Ciudades</a>
+                <a href="asistencia.html" class="btn btn-primary btn-sm">Asistencia</a>
+            </div>
+            <p class="fw-bold">Gestión de Catálogo de Eventos</p>
+        </header>
+
+        <input type="hidden" id="idEventoEdit" value="">
+
+        <form id="formEvento">
+            <div class="row">
+                <div class="col-md-12">
+                    <label>Descripción del Evento:</label>
+                    <input type="text" id="descEve" class="form-control form-control-sm" placeholder="Ej. Conferencia SAP B1" required>
+                </div>
+            </div>
+            <div class="row">
+                <div class="col-md-4">
+                    <label>Fecha:</label>
+                    <input type="date" id="fecEve" class="form-control form-control-sm" required>
+                </div>
+                <div class="col-md-4">
+                    <label>Hora:</label>
+                    <input type="time" id="horEve" class="form-control form-control-sm" required>
+                </div>
+                <div class="col-md-4">
+                    <label>Estado:</label>
+                    <select id="estEve" class="form-select form-select-sm">
+                        <option value="Activo">Activo</option>
+                        <option value="Inactivo">Inactivo</option>
+                        <option value="Finalizado">Finalizado</option>
+                    </select>
+                </div>
+            </div>
+            
+            <button type="submit" id="btnAceptar" class="btn btn-save w-100 mt-3">Guardar Evento</button>
+            <button type="button" id="btnCancelar" class="btn btn-secondary w-100 mt-2 btn-sm" style="display:none;" onclick="resetForm()">Cancelar Edición</button>
+        </form>
+
+        <div class="table-container shadow-sm border mt-4">
+            <table class="table table-hover table-sm mb-0">
+                <thead class="table-dark">
+                    <tr>
+                        <th>ID</th>
+                        <th>Descripción</th>
+                        <th>Fecha/Hora</th>
+                        <th class="text-center">Acciones</th>
+                    </tr>
+                </thead>
+                <tbody id="listaEve"></tbody>
+            </table>
+        </div>
+    </div>
+
+    <script>
+        const API_EVENTOS = 'http://localhost:8082/api/eventos';
+
+        // --- 1. CARGAR DATOS (READ) ---
+        const cargarEventos = async () => {
+            try {
+                const res = await fetch(API_EVENTOS);
+                const eventos = await res.json();
+                
+                document.getElementById('listaEve').innerHTML = eventos.map(e => `
+                    <tr>
+                        <td>${e.idEvento}</td>
+                        <td>${e.descripcion}</td>
+                        <td class="small">${e.fechaEvento} ${e.horaEvento}</td>
+                        <td class="text-center">
+                            <button class="btn btn-warning btn-xs" onclick="prepararEdicion(${JSON.stringify(e).replace(/"/g, '&quot;')})">✎</button>
+                            <button class="btn btn-danger btn-xs" onclick="eliminarEvento(${e.idEvento})">🗑</button>
+                        </td>
+                    </tr>
+                `).join('');
+            } catch (error) {
+                console.error("Error al cargar eventos:", error);
+            }
+        };
+
+        // --- 2. GUARDAR / ACTUALIZAR (CREATE / UPDATE) ---
+        document.getElementById('formEvento').addEventListener('submit', async function(e) {
+            e.preventDefault();
+            
+            const id = document.getElementById('idEventoEdit').value;
+            const eventoData = {
+                descripcion: document.getElementById('descEve').value,
+                fechaEvento: document.getElementById('fecEve').value,
+                horaEvento: document.getElementById('horEve').value,
+                estadoEvento: document.getElementById('estEve').value
+            };
+
+            let url = API_EVENTOS;
+            let metodo = 'POST';
+
+            if (id) {
+                url = `${API_EVENTOS}/${id}`;
+                metodo = 'PUT';
+                eventoData.idEvento = parseInt(id);
+            }
+
+            const response = await fetch(url, {
+                method: metodo,
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify(eventoData)
+            });
+
+            if (response.ok) {
+                alert(id ? "Evento actualizado" : "Evento creado");
+                resetForm();
+                cargarEventos();
+            }
+        });
+
+        // --- 3. BORRAR (DELETE) ---
+        const eliminarEvento = async (id) => {
+            if (!confirm("¿Desea eliminar este evento?")) return;
+            const res = await fetch(`${API_EVENTOS}/${id}`, { method: 'DELETE' });
+            if (res.ok) cargarEventos();
+        };
+
+        // --- FUNCIONES AUXILIARES ---
+        const prepararEdicion = (evento) => {
+            document.getElementById('idEventoEdit').value = evento.idEvento;
+            document.getElementById('descEve').value = evento.descripcion;
+            document.getElementById('fecEve').value = evento.fechaEvento;
+            document.getElementById('horEve').value = evento.horaEvento;
+            document.getElementById('estEve').value = evento.estadoEvento;
+            
+            document.getElementById('btnAceptar').innerText = "Actualizar Evento";
+            document.getElementById('btnAceptar').className = "btn btn-success w-100 mt-3";
+            document.getElementById('btnCancelar').style.display = 'block';
+        };
+
+        const resetForm = () => {
+            document.getElementById('formEvento').reset();
+            document.getElementById('idEventoEdit').value = "";
+            document.getElementById('btnAceptar').innerText = "Guardar Evento";
+            document.getElementById('btnAceptar').className = "btn btn-save w-100 mt-3";
+            document.getElementById('btnCancelar').style.display = 'none';
+        };
+
+        document.addEventListener('DOMContentLoaded', cargarEventos);
+    </script>
+</body>
+</html>

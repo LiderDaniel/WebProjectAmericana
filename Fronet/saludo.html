@@ -1,0 +1,24 @@
+<div id="contenedor-saludo" style="display:none; padding: 20px; background: #e3f2fd; border-radius: 8px;">
+    <h2 id="mensaje-bienvenida"></h2>
+    <p>Estado: <span class="badge bg-success">Sesión Activa</span></p>
+</div>
+
+<script>
+    // Al cargar la página, verificamos la sesión
+    window.addEventListener('load', async () => {
+        try {
+            const response = await fetch('http://localhost:5266/api/personas/sesion', {
+                // IMPORTANTE: permite que el navegador envíe la cookie de sesión
+                credentials: 'include' 
+            });
+
+            if (response.ok) {
+                const data = await response.json();
+                document.getElementById('contenedor-saludo').style.display = 'block';
+                document.getElementById('mensaje-bienvenida').innerText = `¡Bienvenido/a, ${data.nombre}!`;
+            }
+        } catch (error) {
+            console.error("Error al recuperar sesión:", error);
+        }
+    });
+</script>
